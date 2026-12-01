@@ -35282,6 +35282,21 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/error"
+        '422':
+          description: unprocessable entity - data is not a string or an object, or a string field such as call_id or phone_number is a list or object
+          content:
+            application/json:
+              examples:
+                Invalid data type:
+                  value:
+                    type: error.list
+                    request_id: null
+                    errors:
+                    - code: parameter_invalid
+                      field: data
+                      message: data must be a string or an object
+              schema:
+                $ref: "#/components/schemas/error"
         default:
           description: Unexpected error
           content:
