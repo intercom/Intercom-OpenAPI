@@ -50415,7 +50415,7 @@ components:
         included. Rich-text values are returned as plain text, with line breaks inside
         a paragraph rendered as newlines (`\n`). A single-select list attribute is
         returned as its option label, and a multi-select attribute as an array of its
-        selected option labels (`[]` when none are selected).
+        selected option labels. A multi-select attribute with no selection is left out.
       properties:
         "AI Topic and Subtopic":
           type: array
@@ -50480,8 +50480,10 @@ components:
         instance models. Only attributes a caller may set should be sent here — attributes
         Intercom generates are returned in responses only. For multi-select attributes
         the value must be an array of option labels, which replaces the current
-        selection; `null` or `[]` clears it. Any other value, or an unknown label,
-        returns a `400` error.
+        selection; `null` or `[]` clears it. Duplicate labels are saved once, so
+        `["Billing", "Billing"]` saves as `["Billing"]`. Any other value returns a `400`
+        error, and an unknown label returns a `400` error with the message `Incompatible
+        value for attribute '<name>' of type 'multiselect'`.
       additionalProperties:
         anyOf:
         - type: string
@@ -58374,8 +58376,10 @@ components:
         the ticket is stored. For a `files` attribute, pass an array of upload
         ids; for a `relationship` attribute, pass an array of related object
         ids as strings. For a `multiselect` attribute, pass an array of option
-        labels, which replaces the current selection; `null` or `[]` clears it. Any
-        other value, or an unknown label, returns a `400` error.
+        labels, which replaces the current selection; `null` or `[]` clears it. Duplicate
+        labels are saved once. Any other value returns a `400` error, and an unknown
+        label returns a `400` error with the message `Incompatible value for attribute
+        '<name>' of type 'multiselect'`.
       additionalProperties:
         anyOf:
         - type: string
