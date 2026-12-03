@@ -27077,6 +27077,7 @@ paths:
         | `tags` | string[] | | Free-form keywords matching how shoppers phrase needs in chat (e.g. `["waterproof", "gift", "plus-size"]`). Complements `category_path` and `collections`. |
         | `available_options` | object[] | | Option types and their possible values (e.g. `{"name": "Size", "values": ["S", "M", "L"]}`). Fin uses these to understand what choices a shopper can make and to correctly filter variants when asked for a specific size, colour, or other attribute. |
         | `additional_data` | object | | Custom attributes for your business. Fin uses these to show each customer only relevant products. All keys must be consistent across all products in your catalog — the attribute schema is read from the first product in the file. |
+        | `requires_selling_plan` | boolean | | Set to `true` for products that can only be bought on a subscription plan. |
         | `variants` | object[] | | Individual purchasable variants. Fin recommends specific variants (not just products), so populating variants with accurate stock, price, and option data leads to more precise recommendations. See the variant table below. |
 
         ### Variant object structure
@@ -27093,6 +27094,23 @@ paths:
         | `image_url` | string | | Image specific to this variant. Takes precedence over the product's `featured_image_url`. Falls back to `featured_image_url`, then `image_urls`. If no valid image can be resolved, this variant's recommendation card will not be shown. |
         | `selected_options` | object[] | | The specific option values that define this variant (e.g. `[{"name": "Size", "value": "Small"}, {"name": "Color", "value": "Blue"}]`). Fin uses these to match shopper requests like "do you have this in medium?" to the correct variant. |
         | `url` | string | | Direct link to this variant's page. Takes precedence over the product URL in recommendation cards. If omitted, constructed automatically as `{product_url}?variant={id}`. |
+        | `subscription_plans` | object[] | | Subscription plans a shopper can choose for this variant, up to 20 per variant. See the subscription plan table below. |
+
+        ### Subscription plan object structure
+
+        Each object in a variant's `subscription_plans` array may contain:
+
+        | Field | Type | Required | Description |
+        |---|---|---|---|
+        | `id` | string | ✓ | Unique identifier for this plan within your store. |
+        | `name` | string | ✓ | Plan name shown to shoppers (e.g. `"Deliver every month"`). |
+        | `price` | number | ✓ | Price per delivery. Uses the `currency` of the product. |
+        | `delivery_frequency` | object | ✓ | How often the shopper receives the product, as `{"unit": "month", "count": 1}`. `unit` is one of `day`, `week`, `month` or `year`. `count` is a whole number of 1 or more. |
+        | `billing_frequency` | object | | How often the shopper is billed, in the same shape as `delivery_frequency`. Defaults to the delivery frequency. |
+        | `min_cycles` | integer | | Minimum number of cycles for the plan. Must be 1 or more. |
+        | `description` | string | | Short description of the plan. Longer text is cut to 500 characters. |
+
+        A plan that is missing a required field, or has an invalid value, is dropped without an error and the rest of the catalog still syncs. Only the first 20 plans of a variant are kept. Subscription plans are only read on API versions that include them, so send the `Intercom-Version` header shown above. On other versions they are ignored.
 
         ### Example catalog file
 
@@ -53123,6 +53141,78 @@ components:
           description: Stock-keeping unit for this specific variant. Fin uses this to resolve shopper requests like "do you have this in size M?" to the exact variant, and can quote it back when a shopper asks for it directly.
           example: 'TSHIRT-BLU-L'
           nullable: true
+        subscription_plans:
+          type: array
+          maxItems: 20
+          description: Subscription plans a shopper can choose for this variant. Plans that are invalid are dropped without an error, and only the first 20 are kept. Prices use the `currency` of the product. Only read on API versions that include subscription plans.
+          items:
+            type: object
+            required:
+            - id
+            - name
+            - price
+            - delivery_frequency
+            properties:
+              id:
+                type: string
+                description: Unique identifier for this plan within your store.
+                example: 'plan-monthly'
+              name:
+                type: string
+                description: Plan name shown to shoppers.
+                example: 'Deliver every month'
+              price:
+                type: number
+                description: Price per delivery, in the currency of the product.
+                example: 24.99
+              delivery_frequency:
+                type: object
+                description: How often the shopper receives the product.
+                required:
+                - unit
+                - count
+                properties:
+                  unit:
+                    type: string
+                    enum:
+                    - day
+                    - week
+                    - month
+                    - year
+                    example: month
+                  count:
+                    type: integer
+                    minimum: 1
+                    example: 1
+              billing_frequency:
+                type: object
+                description: How often the shopper is billed. Defaults to the delivery frequency.
+                required:
+                - unit
+                - count
+                properties:
+                  unit:
+                    type: string
+                    enum:
+                    - day
+                    - week
+                    - month
+                    - year
+                    example: month
+                  count:
+                    type: integer
+                    minimum: 1
+                    example: 1
+              min_cycles:
+                type: integer
+                minimum: 1
+                description: Minimum number of cycles for the plan.
+                example: 3
+              description:
+                type: string
+                maxLength: 500
+                description: Short description of the plan. Longer text is cut to 500 characters.
+                example: 'Free shipping on every delivery.'
     ecommerce_catalog_product:
       title: Ecommerce Catalog Product
       type: object
@@ -53258,6 +53348,10 @@ components:
           description: Individual purchasable variants of the product. Fin recommends specific variants (not just products), so populating variants with accurate stock, price, and option data leads to more precise recommendations. See `ecommerce_catalog_variant` for the variant object schema.
           items:
             "$ref": "#/components/schemas/ecommerce_catalog_variant"
+        requires_selling_plan:
+          type: boolean
+          description: Set to `true` for products that can only be bought on a subscription plan. Only read on API versions that include subscription plans.
+          example: false
         additional_data:
           type: object
           description: Custom attributes for your business. Fin uses these to show each customer only the products relevant to them (e.g. regional availability or warehouse codes). All keys must be consistent across all products in your catalog — the attribute schema is read from the first product in the file.
