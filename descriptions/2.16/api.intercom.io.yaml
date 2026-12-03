@@ -16337,6 +16337,8 @@ paths:
       operationId: createDataConnector
       description: |
         Create a new data connector. The connector is created in `draft` state. Configure its URL, headers, data inputs, and other settings, then set it to `live` when ready.
+
+        To create a connector with customer authentication turned off, the access token must also have the `write_data_connector_security_settings` scope. Customer authentication is turned off by `bypass_authentication: true` without `customer_authentication: true`; `customer_authentication: false` on its own leaves it on. Only access tokens from an app owned by this workspace can turn it off. Apps owned by another workspace (for example, third-party apps) and legacy credentials can't, though they can create and update connectors with customer authentication on, and a teammate can turn it off in Intercom if needed. After adding the scope to your app, regenerate its access token.
       responses:
         '201':
           description: Data connector created
@@ -16411,6 +16413,13 @@ paths:
                     errors:
                     - code: unauthorized
                       message: Access Token Invalid
+                Turning off customer authentication not permitted:
+                  value:
+                    type: error.list
+                    request_id: test-uuid-replacement
+                    errors:
+                    - code: token_unauthorized
+                      message: Turning off customer authentication needs an access token from an app in this workspace with the write_data_connector_security_settings scope. If your app already has this scope, regenerate its access token.
               schema:
                 "$ref": "#/components/schemas/error"
       requestBody:
@@ -16674,6 +16683,8 @@ paths:
       operationId: updateDataConnector
       description: |
         Update an existing data connector. Only provided fields are changed. Set `state` to `live` or `draft` to change the connector's state.
+
+        Turning customer authentication off on a connector that currently has it on needs an access token that also has the `write_data_connector_security_settings` scope. Customer authentication is turned off by `bypass_authentication: true` without `customer_authentication: true`; `customer_authentication: false` on its own leaves it on. Only access tokens from an app owned by this workspace can turn it off. Apps owned by another workspace (for example, third-party apps) and legacy credentials can't, though they can create and update connectors with customer authentication on, and a teammate can turn it off in Intercom if needed. After adding the scope to your app, regenerate its access token. Updates to a connector that already has customer authentication off are not affected.
       requestBody:
         content:
           application/json:
@@ -16810,6 +16821,13 @@ paths:
                     errors:
                     - code: unauthorized
                       message: Access Token Invalid
+                Turning off customer authentication not permitted:
+                  value:
+                    type: error.list
+                    request_id: test-uuid-replacement
+                    errors:
+                    - code: token_unauthorized
+                      message: Turning off customer authentication needs an access token from an app in this workspace with the write_data_connector_security_settings scope. If your app already has this scope, regenerate its access token.
               schema:
                 "$ref": "#/components/schemas/error"
   "/data_connectors/{data_connector_id}/execution_results":
@@ -31368,11 +31386,11 @@ components:
                 description: The default value for the parameter. Defaults to an empty string if omitted.
         customer_authentication:
           type: boolean
-          description: Whether the connector requires customer authentication before executing. Defaults to false.
+          description: Whether the connector requires OTP verification before executing. Defaults to false.
           example: false
         bypass_authentication:
           type: boolean
-          description: Whether authentication is bypassed entirely (public endpoint). Defaults to false.
+          description: "Whether authentication is bypassed entirely (public endpoint). Defaults to false. Setting it to `true` without `customer_authentication: true` turns customer authentication off, which needs an access token from an app owned by this workspace with the `write_data_connector_security_settings` scope."
           example: false
         validate_missing_attributes:
           type: boolean
@@ -31499,7 +31517,7 @@ components:
           example: false
         bypass_authentication:
           type: boolean
-          description: Whether authentication is bypassed for this connector.
+          description: "Whether authentication is bypassed for this connector. Setting it to `true` without `customer_authentication: true` on a connector that has customer authentication on needs an access token from an app owned by this workspace with the `write_data_connector_security_settings` scope."
           example: false
         validate_missing_attributes:
           type: boolean

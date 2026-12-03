@@ -25482,6 +25482,8 @@ paths:
         Create a new data connector. The connector is created in `draft` state. Configure its URL, headers, data inputs, and other settings, then set it to `live` when ready.
 
         OAuth tokens must have the `read_write_data_connectors` scope.
+
+        To create a connector with customer authentication turned off, the access token must also have the `write_data_connector_security_settings` scope. Customer authentication is turned off by `enforce_auth: false`, or, when `enforce_auth` isn't sent, by the legacy `bypass_authentication: true` without `customer_authentication: true`; `customer_authentication: false` on its own leaves it on. Only access tokens from an app owned by this workspace can turn it off. Apps owned by another workspace (for example, third-party apps) and legacy credentials can't, though they can create and update connectors with customer authentication on, and a teammate can turn it off in Intercom if needed. After adding the scope to your app, regenerate its access token.
       responses:
         '201':
           description: Data connector created
@@ -25618,6 +25620,13 @@ paths:
                     errors:
                     - code: token_unauthorized
                       message: Not authorized to access resource
+                Turning off customer authentication not permitted:
+                  value:
+                    type: error.list
+                    request_id: test-uuid-replacement
+                    errors:
+                    - code: token_unauthorized
+                      message: Turning off customer authentication needs an access token from an app in this workspace with the write_data_connector_security_settings scope. If your app already has this scope, regenerate its access token.
               schema:
                 "$ref": "#/components/schemas/error"
       requestBody:
@@ -25909,6 +25918,8 @@ paths:
         Update an existing data connector. Only provided fields are changed. Set `state` to `live` or `draft` to change the connector's state.
 
         OAuth tokens must have the `read_write_data_connectors` scope.
+
+        Turning customer authentication off on a connector that currently has it on needs an access token that also has the `write_data_connector_security_settings` scope. Customer authentication is turned off by `enforce_auth: false`, or, when `enforce_auth` isn't sent, by the legacy `bypass_authentication: true` without `customer_authentication: true`; `customer_authentication: false` on its own leaves it on. Only access tokens from an app owned by this workspace can turn it off. Apps owned by another workspace (for example, third-party apps) and legacy credentials can't, though they can create and update connectors with customer authentication on, and a teammate can turn it off in Intercom if needed. After adding the scope to your app, regenerate its access token. Updates to a connector that already has customer authentication off are not affected.
       requestBody:
         content:
           application/json:
@@ -26126,6 +26137,13 @@ paths:
                     errors:
                     - code: token_unauthorized
                       message: Not authorized to access resource
+                Turning off customer authentication not permitted:
+                  value:
+                    type: error.list
+                    request_id: test-uuid-replacement
+                    errors:
+                    - code: token_unauthorized
+                      message: Turning off customer authentication needs an access token from an app in this workspace with the write_data_connector_security_settings scope. If your app already has this scope, regenerate its access token.
               schema:
                 "$ref": "#/components/schemas/error"
   "/data_connectors/{data_connector_id}/execution_results":
@@ -51358,7 +51376,7 @@ components:
             - required
         customer_authentication:
           type: boolean
-          description: Whether the connector requires customer authentication before executing. Defaults to false.
+          description: Whether the connector requires OTP verification before executing. Defaults to false.
           example: false
         bypass_authentication:
           type: boolean
@@ -51366,7 +51384,7 @@ components:
           example: false
         enforce_auth:
           type: boolean
-          description: Whether authentication is enforced. On workspaces where this is supported, it takes precedence over `customer_authentication` and `bypass_authentication` when sent together, and setting it to false disables OTP.
+          description: "Whether authentication is enforced. It takes precedence over `customer_authentication` and `bypass_authentication` when sent together, and setting it to false disables OTP. Turning customer authentication off (this field `false`, or, when it isn't sent, `bypass_authentication: true` without `customer_authentication: true`) needs an access token from an app owned by this workspace with the `write_data_connector_security_settings` scope."
         validate_missing_attributes:
           type: boolean
           description: Whether to validate that all required data inputs have values before executing.
@@ -51545,7 +51563,7 @@ components:
           example: false
         enforce_auth:
           type: boolean
-          description: Whether authentication is enforced. On workspaces where this is supported, it takes precedence over `customer_authentication` and `bypass_authentication` when sent together, and setting it to false disables OTP.
+          description: "Whether authentication is enforced. It takes precedence over `customer_authentication` and `bypass_authentication` when sent together, and setting it to false disables OTP. Turning customer authentication off (this field `false`, or, when it isn't sent, `bypass_authentication: true` without `customer_authentication: true`) on a connector that has it on needs an access token from an app owned by this workspace with the `write_data_connector_security_settings` scope."
         validate_missing_attributes:
           type: boolean
           description: Whether to validate missing attributes before execution.
