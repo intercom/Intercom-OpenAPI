@@ -25024,6 +25024,7 @@ paths:
                       request_header_key: Authorization
                       token_prefix: Bearer
                       domain: api.fulfilment.example.com
+                      allowed_domains: []
                       created_at: 1763199000
                       updated_at: 1768918935
                     pages:
@@ -25086,6 +25087,8 @@ paths:
                   request_header_key: Authorization
                   token_prefix: Bearer
                   description: Used by the order status connector
+                  allowed_domains:
+                  - api.fulfilment.example.com
               OAuth credential:
                 value:
                   name: Fulfilment OAuth credential
@@ -25113,6 +25116,8 @@ paths:
                     request_header_key: Authorization
                     token_prefix: Bearer
                     domain: null
+                    allowed_domains:
+                    - api.fulfilment.example.com
                     created_at: 1763199000
                     updated_at: 1763199000
                 OAuth credential:
@@ -25125,6 +25130,7 @@ paths:
                     request_header_key: Authorization
                     token_prefix: Bearer
                     domain: null
+                    allowed_domains: []
                     created_at: 1763199000
                     updated_at: 1763199000
               schema:
@@ -25235,6 +25241,7 @@ paths:
                     request_header_key: Authorization
                     token_prefix: Bearer
                     domain: api.fulfilment.example.com
+                    allowed_domains: []
                     created_at: 1763199000
                     updated_at: 1768918935
               schema:
@@ -25313,6 +25320,7 @@ paths:
                     request_header_key: Authorization
                     token_prefix: Bearer
                     domain: api.fulfilment.example.com
+                    allowed_domains: []
                     created_at: 1763199000
                     updated_at: 1768918935
               schema:
@@ -43302,6 +43310,13 @@ components:
           description: The domain the credential is scoped to, if one was set.
           example: api.fulfilment.example.com
           nullable: true
+        allowed_domains:
+          type: array
+          description: The hosts the credential may be sent to. An empty list means it may be sent to any host.
+          items:
+            type: string
+          example:
+          - api.fulfilment.example.com
         created_at:
           type: integer
           description: The time the credential was created as a Unix timestamp.
@@ -43349,6 +43364,13 @@ components:
           example: Used by the order status connector
         oauth_configuration:
           "$ref": "#/components/schemas/oauth_configuration"
+        allowed_domains:
+          type: array
+          description: The hosts the credential may be sent to. Each entry is a hostname, or a `*.` wildcard such as `*.example.com`, which covers subdomains but not the bare domain. Up to 20 entries. Omit it, or send an empty list, to allow any host. It can only be set when the credential is created.
+          items:
+            type: string
+          example:
+          - api.fulfilment.example.com
       required:
       - name
     oauth_configuration:
