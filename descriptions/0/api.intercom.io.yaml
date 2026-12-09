@@ -2208,6 +2208,248 @@ paths:
                       message: Resource Not Found
               schema:
                 "$ref": "#/components/schemas/error"
+    put:
+      summary: Update an API template source
+      parameters:
+      - name: Intercom-Version
+        in: header
+        schema:
+          "$ref": "#/components/schemas/intercom_version_preview"
+      - name: id
+        in: path
+        required: true
+        description: The unique identifier for the API template source, given by Intercom.
+        example: '4182'
+        schema:
+          type: string
+      tags:
+      - AI Content
+      operationId: updateApiTemplateSource
+      description: |
+        You can update an API template source's `auth_token`, its `template`, or both. A `template` you send replaces the whole stored template. Updating a source doesn't start a sync: use [Sync an API template source](/docs/references/preview/rest-api/api.intercom.io/ai-content/syncapitemplatesource) to start one. The `auth_token` is never returned.
+
+        Intercom checks the request and the token as [Create an API template source](/docs/references/preview/rest-api/api.intercom.io/ai-content/createapitemplatesource) does, with the same errors. If you leave out `auth_token`, Intercom keeps the stored token while the template's `base_url` is unchanged. If `base_url` changes, send `auth_token` again. A source set up in Intercom with a saved authentication token also needs `auth_token`. A successful update clears an earlier rejection of the token, so the source syncs again.
+
+        OAuth tokens must have the `read_write_ai_content` scope. A token that acts for a teammate also needs the teammate's `manage_knowledge_base_content` permission.
+      responses:
+        '200':
+          description: API template source updated
+          content:
+            application/json:
+              examples:
+                API template source updated:
+                  value:
+                    type: api_template_source
+                    id: '4182'
+                    template:
+                      name: Example Docs
+                      base_url: https://api.example.com/v1
+                      auth:
+                        header: Authorization
+                        value: "Bearer {token}"
+                      tree:
+                        path: "/spaces/help-center/pages"
+                        query:
+                          status: published
+                        nodes:
+                        - pages
+                        children: pages
+                        folder_if:
+                        - type: group
+                        folder_if_has_children: true
+                        content_if:
+                        - type: document
+                      item:
+                        path: "/spaces/help-center/pages/{page_id}"
+                        node_values:
+                          page_id:
+                          - id
+                      mapping:
+                        id:
+                        - node
+                        - id
+                        title:
+                        - node
+                        - title
+                        body:
+                        - item
+                        - body
+                        updated_at:
+                        - item
+                        - updatedAt
+                      body_format: html
+                    created_at: 1792713600
+                    latest_sync:
+                      id: '90817'
+                      status: success
+                      created_at: 1792713601
+                      updated_at: 1792713958
+              schema:
+                "$ref": "#/components/schemas/api_template_source"
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              examples:
+                Unauthorized:
+                  value:
+                    type: error.list
+                    request_id: 6d2a9f14-8c37-4e50-b1a6-3f7e0c5d9b82
+                    errors:
+                    - code: unauthorized
+                      message: Access Token Invalid
+                Token lacks required scope:
+                  value:
+                    type: error.list
+                    request_id: a3e5b8e2-1234-5678-9abc-def012345678
+                    errors:
+                    - code: token_unauthorized
+                      message: Not authorized to access resource
+              schema:
+                "$ref": "#/components/schemas/error"
+        '403':
+          description: The teammate lacks permission, or the workspace can't fetch external URLs
+          content:
+            application/json:
+              examples:
+                Teammate lacks permission:
+                  value:
+                    type: error.list
+                    request_id: 2b7e4c91-5a06-4d38-9f2e-c8a1d3b6e074
+                    errors:
+                    - code: action_forbidden
+                      message: Not authorized to access resource
+                      data:
+                        required_permissions:
+                        - manage_knowledge_base_content
+                The workspace can't fetch external URLs:
+                  value:
+                    type: error.list
+                    request_id: 9c3f5a82-1e47-4b6d-a0c9-7d2e8f4b1a36
+                    errors:
+                    - code: action_forbidden
+                      message: This workspace can't fetch external URLs yet. Contact support to enable it.
+              schema:
+                "$ref": "#/components/schemas/error"
+        '404':
+          description: API template source not found
+          content:
+            application/json:
+              examples:
+                API template source not found:
+                  value:
+                    type: error.list
+                    request_id: 5e8b2d47-0c91-4f3a-b6e5-a2d7c4f9e130
+                    errors:
+                    - code: not_found
+                      message: Resource Not Found
+              schema:
+                "$ref": "#/components/schemas/error"
+        '409':
+          description: A sync is running
+          content:
+            application/json:
+              examples:
+                Sync running:
+                  value:
+                    type: error.list
+                    request_id: 7a1d6e30-4b85-4c2f-9e7a-d0b3f5c8a291
+                    errors:
+                    - code: conflict
+                      message: 'This source is syncing: try again when the sync finishes'
+              schema:
+                "$ref": "#/components/schemas/error"
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              examples:
+                Base URL changed without a token:
+                  value:
+                    type: error.list
+                    request_id: 3f9c1b84-6d27-4a5e-8b0f-e4a2c7d5b918
+                    errors:
+                    - code: parameter_not_found
+                      field: auth_token
+                      message: A token is required
+                Saved token not kept:
+                  value:
+                    type: error.list
+                    request_id: 8d4a0e63-2f19-4b7c-a5d8-1c6e9b3f7a25
+                    errors:
+                    - code: parameter_not_found
+                      field: auth_token
+                      message: "This source uses a saved token, which this API can't keep: send auth_token"
+                Template fails a check:
+                  value:
+                    type: error.list
+                    request_id: 0e6b3a95-7c48-4d21-b9f6-5a1d8e2c4f73
+                    errors:
+                    - code: parameter_invalid
+                      field: template.base_url
+                      message: base_url fails the not_https check
+                Variables sent:
+                  value:
+                    type: error.list
+                    request_id: c4f8a2d6-9b13-4e70-8a5c-3d0e7b1f6a49
+                    errors:
+                    - code: parameter_invalid
+                      field: template.variables
+                      message: "variables is no longer supported: write each value into the template itself"
+              schema:
+                "$ref": "#/components/schemas/error"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/update_api_template_source_request"
+            examples:
+              replace_token:
+                summary: Replace the token
+                value:
+                  auth_token: new-vendor-api-token
+              edit_template:
+                summary: Edit the template, keeping the token
+                value:
+                  template:
+                    name: Example Docs
+                    base_url: https://api.example.com/v1
+                    auth:
+                      header: Authorization
+                      value: "Bearer {token}"
+                    tree:
+                      path: "/spaces/help-center/pages"
+                      query:
+                        status: published
+                        locale: en
+                      nodes:
+                      - pages
+                      children: pages
+                      folder_if:
+                      - type: group
+                      folder_if_has_children: true
+                      content_if:
+                      - type: document
+                    item:
+                      path: "/spaces/help-center/pages/{page_id}"
+                      node_values:
+                        page_id:
+                        - id
+                    mapping:
+                      id:
+                      - node
+                      - id
+                      title:
+                      - node
+                      - title
+                      body:
+                      - item
+                      - body
+                      updated_at:
+                      - item
+                      - updatedAt
+                    body_format: html
   "/ai/api_template_sources/{id}/sync":
     parameters:
     - name: id
@@ -58854,6 +59096,22 @@ components:
             must already be published on the article.
           "$ref": "#/components/schemas/article_translated_content"
 
+    update_api_template_source_request:
+      title: Update API Template Source Payload
+      type: object
+      description: The request body for updating an API template source.
+      nullable: false
+      properties:
+        template:
+          "$ref": "#/components/schemas/api_template"
+        auth_token:
+          type: string
+          description: >-
+            A new API token for the knowledge base, sent as `template.auth`
+            describes, or as a `{token}` query value. It can only use printable
+            ASCII characters. Required when `template.base_url` changes. It's
+            never returned.
+          example: new-vendor-api-token
     update_article_request:
       description: You can Update an Article
       type: object
