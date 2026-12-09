@@ -27711,6 +27711,8 @@ paths:
 
         Send the content as either `body` or `blocks`, not both. `body` takes the same HTML that [Retrieve a macro](/docs/references/preview/rest-api/api.intercom.io/macros/getmacro) returns, including `<attribute key="..." default="..."/>` placeholders, so you can copy a macro by sending its `body` back unchanged. If the HTML holds content that a macro can't store as written, such as a horizontal rule, the request fails with an `unsupported_html` error and no macro is created.
 
+        Images in `body` or `blocks` are copied into Intercom, and the macro uses the copies. Images already hosted by Intercom in your workspace are kept as they are. If an image can't be downloaded, the request fails with an `unsupported_html` error and no macro is created.
+
         The access token must belong to a teammate who can manage and create macros. OAuth tokens must have the `read_write_macros` scope.
       requestBody:
         required: true
@@ -27795,6 +27797,13 @@ paths:
                     errors:
                     - code: unsupported_html
                       message: Nested lists and multiple blocks inside a list item are not supported in macros
+                Image not downloadable:
+                  value:
+                    type: error.list
+                    request_id: 5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f
+                    errors:
+                    - code: unsupported_html
+                      message: Image not found at URL https://images.example.org/reset-password.png
                 Name too long:
                   value:
                     type: error.list
@@ -52766,7 +52775,7 @@ components:
           example: https://help.example.org/contact
         url:
           type: string
-          description: The URL of the image. Images from some hosts aren't accepted.
+          description: The URL of the image. When you create a macro, the image is copied into Intercom.
           example: https://images.example.org/reset-password.png
         width:
           type: integer
