@@ -11582,7 +11582,7 @@ paths:
       operationId: createConversation
       description: |+
         You can create a conversation that has been initiated by a contact (ie. user or lead).
-        The conversation can be an in-app message only.
+        By default, the conversation is created as an in-app message. Set `message_type` to `email` to create it on the email channel instead; `subject` is then required.
 
         {% admonition type="info" name="Sending for visitors" %}
         You can also send a message from a visitor by specifying their `user_id` or `id` value in the `from` field, along with a `type` field value of `contact`.
@@ -29679,6 +29679,10 @@ components:
           format: date-time
           description: The time the conversation was created as a UTC Unix timestamp. If not provided, the current time will be used. This field is only recommneded for migrating past conversations from another source into Intercom.
           example: 1671028894
+        message_type:
+          type: string
+          description: The type of message to create. Set to `email` to create the conversation on the email channel; `subject` is then required. When omitted, the conversation is created as an in-app message.
+          example: email
         brand_id:
           type: string
           description: The unique identifier of the brand to associate with this conversation.
