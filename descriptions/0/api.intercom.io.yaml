@@ -2931,10 +2931,23 @@ paths:
                     last_synced_at: 1734537265
                     status: active
                     url: https://support.example.com/us/5
-                    sync_behavior: api
+                    sync_behavior: automatic
                     created_at: 1734537265
                     updated_at: 1734537265
                     audience_ids: []
+                    website_settings:
+                      proxy_type: gb_proxy
+                      crawler_type: cheerio
+                      exclude_url_globs:
+                      - https://support.example.com/us/blog/**
+                      remove_element_css_selectors: []
+                      exclude_query_params: true
+                      respect_robots_txt: false
+                    latest_sync:
+                      status: completed
+                      started_at: 1734537265
+                      finished_at: 1734537865
+                    page_count: 142
               schema:
                 "$ref": "#/components/schemas/content_import_source"
         '401':
@@ -3079,6 +3092,122 @@ paths:
                 value:
                   sync_behavior: api
                   url: https://www.example.com
+              Update crawl settings:
+                summary: Update a website source's crawl settings
+                value:
+                  sync_behavior: automatic
+                  url: https://support.example.com/us/5
+                  website_settings:
+                    proxy_type: gb_proxy
+                    exclude_url_globs:
+                    - https://support.example.com/us/blog/**
+                    remove_element_css_selectors: []
+  "/ai/content_import_sources/{id}/sync":
+    post:
+      summary: Sync a content import source
+      operationId: syncContentImportSource
+      description: |
+        Start a full resync of a website source, as the Re-sync button in the Knowledge Hub does. The sync runs in the background: retrieve the source to follow its `latest_sync` and `page_count`.
+
+        The caller needs permission to manage knowledge base content. OAuth tokens must have the `read_write_ai_content` scope.
+      parameters:
+      - name: id
+        in: path
+        description: The unique identifier for the content import source which is given
+          by Intercom.
+        required: true
+        schema:
+          type: string
+      - name: Intercom-Version
+        in: header
+        schema:
+          "$ref": "#/components/schemas/intercom_version"
+      tags:
+      - AI Content
+      responses:
+        '202':
+          description: The sync has started
+          content:
+            application/json:
+              examples:
+                successful:
+                  value:
+                    id: 38
+                    type: content_import_source
+                    last_synced_at: 1734537265
+                    status: active
+                    url: https://support.example.com/us/5
+                    sync_behavior: automatic
+                    created_at: 1734537265
+                    updated_at: 1734537265
+                    audience_ids: []
+              schema:
+                "$ref": "#/components/schemas/content_import_source"
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              examples:
+                Unauthorized:
+                  value:
+                    type: error.list
+                    request_id: 7c1e4b92-3a5d-4f08-b6e2-d9a0c3f81e47
+                    errors:
+                    - code: unauthorized
+                      message: Access Token Invalid
+              schema:
+                "$ref": "#/components/schemas/error"
+        '404':
+          description: Content import source not found
+          content:
+            application/json:
+              examples:
+                Content import source not found:
+                  value:
+                    type: error.list
+                    request_id: 2f8a6d13-5b7c-4e49-b0d2-9e1c4a7f3b58
+                    errors:
+                    - code: not_found
+                      message: Resource Not Found
+              schema:
+                "$ref": "#/components/schemas/error"
+        '409':
+          description: The source can't be synced now
+          content:
+            application/json:
+              examples:
+                API source:
+                  value:
+                    type: error.list
+                    request_id: 0b9d6e21-48f3-4c7a-a5e8-1f2c7d3b9a60
+                    errors:
+                    - code: conflict
+                      message: Sources with sync_behavior api are not crawled, so they can't
+                        be synced
+                Sync in progress:
+                  value:
+                    type: error.list
+                    request_id: 8a4f2d71-6c3e-4b95-9d10-e7b5a2c4f839
+                    errors:
+                    - code: conflict
+                      message: An import is already in progress for this source. Please try
+                        again later.
+              schema:
+                "$ref": "#/components/schemas/error"
+        '422':
+          description: The sync could not be started
+          content:
+            application/json:
+              examples:
+                Sync not started:
+                  value:
+                    type: error.list
+                    request_id: 5e2a8c47-91d6-4b3f-8a07-c4f1e9d2b386
+                    errors:
+                    - code: sync_not_started
+                      message: Maximum number of concurrent import jobs reached
+              schema:
+                "$ref": "#/components/schemas/error"
   "/ai/external_pages":
     get:
       summary: List external pages
@@ -46652,6 +46781,37 @@ components:
           description: The unique identifiers for the audiences associated with this content import source.
           example:
           - 5678
+        website_settings:
+          "$ref": "#/components/schemas/content_import_source_website_settings"
+        latest_sync:
+          type: object
+          description: The most recent sync of a website source. Only returned when
+            retrieving a single source, and left out until the source has synced.
+          properties:
+            status:
+              type: string
+              description: The state of the sync.
+              enum:
+              - in_progress
+              - completed
+              - failed
+              - skipped
+              example: completed
+            started_at:
+              type: integer
+              format: date-time
+              description: The time when the sync started.
+              example: 1672928359
+            finished_at:
+              type: integer
+              format: date-time
+              description: The time when the sync finished. Left out while it runs.
+              example: 1672928610
+        page_count:
+          type: integer
+          description: The number of pages imported from this source. Only returned
+            when retrieving a single source.
+          example: 142
       required:
       - id
       - type
@@ -46661,6 +46821,52 @@ components:
       - created_at
       - updated_at
       - last_synced_at
+    content_import_source_website_settings:
+      title: Content Import Source Website Settings
+      type: object
+      x-tags:
+      - AI Content
+      description: How Fin crawls a website source. Sources with sync_behavior `api`
+        have no crawl settings. When updating, send only the settings to change.
+      properties:
+        proxy_type:
+          type: string
+          nullable: true
+          description: 'The proxy region the crawler uses. When updating, one of: `us_proxy`,
+            `us_static_proxy`, `de_proxy`, `fr_proxy`, `gb_proxy`, `cz_proxy`, `hu_proxy`,
+            `eu_static_proxy`, `au_static_proxy`.'
+          example: gb_proxy
+        crawler_type:
+          type: string
+          nullable: true
+          description: 'The crawler used to read pages. When updating, one of: `cheerio`,
+            `adaptive`, `auto`.'
+          example: cheerio
+        exclude_url_globs:
+          type: array
+          items:
+            type: string
+          description: URL patterns the crawler skips. Each must be an http or https
+            URL. Send an empty array to clear it.
+          example:
+          - https://help.example.com/blog/**
+        remove_element_css_selectors:
+          type: array
+          items:
+            type: string
+          description: CSS selectors for page elements left out of the imported content.
+            Send an empty array to clear it.
+          example:
+          - "#nav"
+        exclude_query_params:
+          type: boolean
+          description: When true, URLs with a query string are skipped.
+          example: true
+        respect_robots_txt:
+          type: boolean
+          description: When true, the crawler follows the site's robots.txt. Not every
+            crawler supports it.
+          example: false
     content_import_sources_list:
       title: Content Import Sources
       type: object
@@ -59997,6 +60203,8 @@ components:
           description: When true, the audience will be applied to all existing external pages belonging to this content import source.
           default: false
           example: false
+        website_settings:
+          "$ref": "#/components/schemas/content_import_source_website_settings"
       required:
       - sync_behavior
       - url
