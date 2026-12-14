@@ -749,6 +749,7 @@ paths:
                     - data_connector_log_retention_setting_update
                     - email_settings_change
                     - strip_inbound_email_links_change
+                    - granted_companies_change
                     - help_center_settings_change
                     - inbound_conversations_change
                     - inbox_access_change
@@ -19170,7 +19171,7 @@ paths:
       operationId: createConversation
       description: |+
         You can create a conversation that has been initiated by a contact (ie. user or lead).
-        The conversation can be an in-app message only.
+        By default, the conversation is created as an in-app message. Set `message_type` to `email` to create it on the email channel instead; `subject` is then required.
 
         {% admonition type="info" name="Sending for visitors" %}
         You can also send a message from a visitor by specifying their `id` value in the `from` field, along with a `type` field value of `lead`.
@@ -21384,6 +21385,8 @@ paths:
         {% /admonition %}
 
         If the conversation is a ticket, the access token must include the `write_tickets` scope. Without it, the request returns a `401` with the error code `token_unauthorized`.
+
+        If the conversation has no admin assignee, opening it, or closing it with a message, can assign it to the admin given in `admin_id`, when that admin can be assigned conversations in the workspace.
       responses:
         '200':
           description: Assign a conversation
@@ -25353,27 +25356,27 @@ paths:
     get:
       summary: List all auth tokens
       parameters:
-      - name: Intercom-Version
-        in: header
-        schema:
-          "$ref": "#/components/schemas/intercom_version_preview"
-      - name: per_page
-        in: query
-        required: false
-        description: The number of results to return per page. Defaults to 20, minimum 1, maximum 50.
-        schema:
-          type: integer
-          default: 20
-          minimum: 1
-          maximum: 50
-      - name: starting_after
-        in: query
-        required: false
-        description: The cursor value from `pages.next.starting_after` in a previous response. Used to paginate through results.
-        schema:
-          type: string
+        - name: Intercom-Version
+          in: header
+          schema:
+            $ref: '#/components/schemas/intercom_version_preview'
+        - name: per_page
+          in: query
+          required: false
+          description: The number of results to return per page. Defaults to 20, minimum 1, maximum 50.
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 50
+        - name: starting_after
+          in: query
+          required: false
+          description: The cursor value from `pages.next.starting_after` in a previous response. Used to paginate through results.
+          schema:
+            type: string
       tags:
-      - Auth Tokens
+        - Auth Tokens
       operationId: listAuthTokens
       description: |
         Returns a paginated list of the workspace's stored third-party credentials. Use this to discover the id of a credential you want a data connector to authenticate with — that id is not otherwise available over REST. Only metadata is returned; credential values are never exposed. The list is not exhaustive: credentials a teammate created are listed, as are those created by some Intercom integrations, but credentials installed by an app package, those created by most other integrations, and those minted for an individual teammate's MCP access are not.
@@ -25387,23 +25390,25 @@ paths:
                   value:
                     type: list
                     data:
-                    - type: auth_token
-                      id: '12345'
-                      name: Fulfilment API key
-                      description: Used by the order status connector
-                      token_type: text
-                      request_header_key: Authorization
-                      token_prefix: Bearer
-                      domain: api.fulfilment.example.com
-                      created_at: 1763199000
-                      updated_at: 1768918935
+                      - type: auth_token
+                        id: '12345'
+                        name: Fulfilment API key
+                        description: Used by the order status connector
+                        token_type: text
+                        request_header_key: Authorization
+                        token_prefix: Bearer
+                        domain: api.fulfilment.example.com
+                        allowed_domains:
+                          - api.fulfilment.example.com
+                        created_at: 1763199000
+                        updated_at: 1768918935
                     pages:
                       type: pages
                       per_page: 20
                       next:
                         starting_after: WzE3MDc1OTQ3MTUuMCwxMjM0NV0=
               schema:
-                "$ref": "#/components/schemas/auth_token_list"
+                $ref: '#/components/schemas/auth_token_list'
         '400':
           description: Bad Request
           content:
@@ -25414,10 +25419,10 @@ paths:
                     type: error.list
                     request_id: test-uuid-replacement
                     errors:
-                    - code: client_error
-                      message: Invalid starting_after param. Please try again using a starting_after value from a paginated response
+                      - code: client_error
+                        message: Invalid starting_after param. Please try again using a starting_after value from a paginated response
               schema:
-                "$ref": "#/components/schemas/error"
+                $ref: '#/components/schemas/error'
         '401':
           description: Unauthorized
           content:
@@ -25428,27 +25433,29 @@ paths:
                     type: error.list
                     request_id: test-uuid-replacement
                     errors:
-                    - code: unauthorized
-                      message: Access Token Invalid
+                      - code: unauthorized
+                        message: Access Token Invalid
               schema:
-                "$ref": "#/components/schemas/error"
+                $ref: '#/components/schemas/error'
     post:
       summary: Create an auth token
       parameters:
-      - name: Intercom-Version
-        in: header
-        schema:
-          "$ref": "#/components/schemas/intercom_version_preview"
+        - name: Intercom-Version
+          in: header
+          schema:
+            $ref: '#/components/schemas/intercom_version_preview'
       tags:
-      - Auth Tokens
+        - Auth Tokens
       operationId: createAuthToken
       description: |
         Stores a third-party credential in your workspace so a data connector can authenticate outbound requests with it. Set `token_type` to `text` (the default) to send the credential value as a request header yourself, or to `oauth` to have Intercom exchange OAuth client credentials for an access token and keep it refreshed. The value you supply is stored encrypted and is never returned by any endpoint, including this one.
+
+        Set `allowed_domains` to limit the hosts a data connector may send the credential to. It sends the credential only to a listed host, over HTTPS. A request to any other host isn't sent, and the connector fails with an error that lists the allowed domains. Leave it out, or send an empty list, to allow any host. You can't change the list through the API later, but a teammate can change it in the Intercom settings. An entry that isn't a valid host responds with `400`.
       requestBody:
         content:
           application/json:
             schema:
-              "$ref": "#/components/schemas/create_auth_token_request"
+              $ref: '#/components/schemas/create_auth_token_request'
             examples:
               successful:
                 value:
@@ -25457,6 +25464,8 @@ paths:
                   request_header_key: Authorization
                   token_prefix: Bearer
                   description: Used by the order status connector
+                  allowed_domains:
+                    - api.fulfilment.example.com
               OAuth credential:
                 value:
                   name: Fulfilment OAuth credential
@@ -25484,6 +25493,8 @@ paths:
                     request_header_key: Authorization
                     token_prefix: Bearer
                     domain: null
+                    allowed_domains:
+                      - api.fulfilment.example.com
                     created_at: 1763199000
                     updated_at: 1763199000
                 OAuth credential:
@@ -25496,10 +25507,11 @@ paths:
                     request_header_key: Authorization
                     token_prefix: Bearer
                     domain: null
+                    allowed_domains: []
                     created_at: 1763199000
                     updated_at: 1763199000
               schema:
-                "$ref": "#/components/schemas/auth_token"
+                $ref: '#/components/schemas/auth_token'
         '400':
           description: Bad Request
           content:
@@ -25510,24 +25522,24 @@ paths:
                     type: error.list
                     request_id: test-uuid-replacement
                     errors:
-                    - code: parameter_not_found
-                      message: name parameter is required
+                      - code: parameter_not_found
+                        message: name parameter is required
                 Field not accepted for token_type:
                   value:
                     type: error.list
                     request_id: test-uuid-replacement
                     errors:
-                    - code: parameter_invalid
-                      message: request_header_key is not accepted for oauth tokens
+                      - code: parameter_invalid
+                        message: request_header_key is not accepted for oauth tokens
                 OAuth exchange failed:
                   value:
                     type: error.list
                     request_id: test-uuid-replacement
                     errors:
-                    - code: parameter_invalid
-                      message: Could not obtain an access token from token_url with the given client credentials
+                      - code: parameter_invalid
+                        message: Could not obtain an access token from token_url with the given client credentials
               schema:
-                "$ref": "#/components/schemas/error"
+                $ref: '#/components/schemas/error'
         '401':
           description: Unauthorized
           content:
@@ -25538,10 +25550,10 @@ paths:
                     type: error.list
                     request_id: test-uuid-replacement
                     errors:
-                    - code: unauthorized
-                      message: Access Token Invalid
+                      - code: unauthorized
+                        message: Access Token Invalid
               schema:
-                "$ref": "#/components/schemas/error"
+                $ref: '#/components/schemas/error'
         '403':
           description: Forbidden
           content:
@@ -25552,10 +25564,10 @@ paths:
                     type: error.list
                     request_id: test-uuid-replacement
                     errors:
-                    - code: forbidden
-                      message: Writing an auth token requires an access token associated with a teammate
+                      - code: forbidden
+                        message: Writing an auth token requires an access token associated with a teammate
               schema:
-                "$ref": "#/components/schemas/error"
+                $ref: '#/components/schemas/error'
         '429':
           description: Too many OAuth credentials created for this workspace in the last minute
           content:
@@ -25566,27 +25578,27 @@ paths:
                     type: error.list
                     request_id: test-uuid-replacement
                     errors:
-                    - code: rate_limit_exceeded
-                      message: Exceeded rate limit of 10 OAuth auth token creations per minute
+                      - code: rate_limit_exceeded
+                        message: Exceeded rate limit of 10 OAuth auth token creations per minute
               schema:
-                "$ref": "#/components/schemas/error"
+                $ref: '#/components/schemas/error'
   "/auth_tokens/{id}":
     get:
       summary: Retrieve an auth token
       parameters:
-      - name: Intercom-Version
-        in: header
-        schema:
-          "$ref": "#/components/schemas/intercom_version_preview"
-      - name: id
-        in: path
-        required: true
-        description: The unique identifier for the auth token.
-        example: '12345'
-        schema:
-          type: string
+        - name: Intercom-Version
+          in: header
+          schema:
+            $ref: '#/components/schemas/intercom_version_preview'
+        - name: id
+          in: path
+          required: true
+          description: The unique identifier for the auth token.
+          example: '12345'
+          schema:
+            type: string
       tags:
-      - Auth Tokens
+        - Auth Tokens
       operationId: retrieveAuthToken
       description: |
         Returns the metadata for a single stored third-party credential. A credential that the list endpoint does not return is also not retrievable here, and responds with 404.
@@ -25606,10 +25618,12 @@ paths:
                     request_header_key: Authorization
                     token_prefix: Bearer
                     domain: api.fulfilment.example.com
+                    allowed_domains:
+                      - api.fulfilment.example.com
                     created_at: 1763199000
                     updated_at: 1768918935
               schema:
-                "$ref": "#/components/schemas/auth_token"
+                $ref: '#/components/schemas/auth_token'
         '401':
           description: Unauthorized
           content:
@@ -25620,10 +25634,10 @@ paths:
                     type: error.list
                     request_id: test-uuid-replacement
                     errors:
-                    - code: unauthorized
-                      message: Access Token Invalid
+                      - code: unauthorized
+                        message: Access Token Invalid
               schema:
-                "$ref": "#/components/schemas/error"
+                $ref: '#/components/schemas/error'
         '404':
           description: Not Found
           content:
@@ -25634,34 +25648,34 @@ paths:
                     type: error.list
                     request_id: test-uuid-replacement
                     errors:
-                    - code: not_found
-                      message: Resource Not Found
+                      - code: not_found
+                        message: Resource Not Found
               schema:
-                "$ref": "#/components/schemas/error"
+                $ref: '#/components/schemas/error'
     patch:
       summary: Update an auth token
       parameters:
-      - name: Intercom-Version
-        in: header
-        schema:
-          "$ref": "#/components/schemas/intercom_version_preview"
-      - name: id
-        in: path
-        required: true
-        description: The unique identifier for the auth token.
-        example: '12345'
-        schema:
-          type: string
+        - name: Intercom-Version
+          in: header
+          schema:
+            $ref: '#/components/schemas/intercom_version_preview'
+        - name: id
+          in: path
+          required: true
+          description: The unique identifier for the auth token.
+          example: '12345'
+          schema:
+            type: string
       tags:
-      - Auth Tokens
+        - Auth Tokens
       operationId: updateAuthToken
       description: |
-        Updates the metadata of a stored third-party credential. A field you omit keeps its current value. The credential value itself cannot be changed here and is never returned. The `domain` is read-only, and `request_header_key` cannot be changed on a credential that has a domain. Only credentials with a `token_type` of `text` can be updated; any other type responds with `400`. A credential the list endpoint does not return is also not updatable, and responds with `404`.
+        Updates the metadata of a stored third-party credential. A field you omit keeps its current value. The credential value itself cannot be changed here and is never returned. The `domain` is read-only, and `request_header_key` cannot be changed on a credential that has a domain. Only credentials with a `token_type` of `text` can be updated; any other type responds with `400`. A credential the list endpoint does not return is also not updatable, and responds with `404`. This endpoint doesn't change `allowed_domains`; a teammate can change it in the Intercom settings.
       requestBody:
         content:
           application/json:
             schema:
-              "$ref": "#/components/schemas/update_auth_token_request"
+              $ref: '#/components/schemas/update_auth_token_request'
             examples:
               successful:
                 value:
@@ -25684,10 +25698,12 @@ paths:
                     request_header_key: Authorization
                     token_prefix: Bearer
                     domain: api.fulfilment.example.com
+                    allowed_domains:
+                      - api.fulfilment.example.com
                     created_at: 1763199000
                     updated_at: 1768918935
               schema:
-                "$ref": "#/components/schemas/auth_token"
+                $ref: '#/components/schemas/auth_token'
         '400':
           description: Bad Request
           content:
@@ -25698,10 +25714,10 @@ paths:
                     type: error.list
                     request_id: test-uuid-replacement
                     errors:
-                    - code: parameter_invalid
-                      message: Only auth tokens with token_type "text" can be updated through the API
+                      - code: parameter_invalid
+                        message: Only auth tokens with token_type "text" can be updated through the API
               schema:
-                "$ref": "#/components/schemas/error"
+                $ref: '#/components/schemas/error'
         '401':
           description: Unauthorized
           content:
@@ -25712,10 +25728,10 @@ paths:
                     type: error.list
                     request_id: test-uuid-replacement
                     errors:
-                    - code: unauthorized
-                      message: Access Token Invalid
+                      - code: unauthorized
+                        message: Access Token Invalid
               schema:
-                "$ref": "#/components/schemas/error"
+                $ref: '#/components/schemas/error'
         '403':
           description: Forbidden
           content:
@@ -25726,10 +25742,10 @@ paths:
                     type: error.list
                     request_id: test-uuid-replacement
                     errors:
-                    - code: forbidden
-                      message: Writing an auth token requires an access token associated with a teammate
+                      - code: forbidden
+                        message: Writing an auth token requires an access token associated with a teammate
               schema:
-                "$ref": "#/components/schemas/error"
+                $ref: '#/components/schemas/error'
         '404':
           description: Not Found
           content:
@@ -25740,10 +25756,10 @@ paths:
                     type: error.list
                     request_id: test-uuid-replacement
                     errors:
-                    - code: not_found
-                      message: Resource Not Found
+                      - code: not_found
+                        message: Resource Not Found
               schema:
-                "$ref": "#/components/schemas/error"
+                $ref: '#/components/schemas/error'
   "/data_connectors":
     get:
       summary: List all data connectors
@@ -27466,6 +27482,7 @@ paths:
         | `tags` | string[] | | Free-form keywords matching how shoppers phrase needs in chat (e.g. `["waterproof", "gift", "plus-size"]`). Complements `category_path` and `collections`. |
         | `available_options` | object[] | | Option types and their possible values (e.g. `{"name": "Size", "values": ["S", "M", "L"]}`). Fin uses these to understand what choices a shopper can make and to correctly filter variants when asked for a specific size, colour, or other attribute. |
         | `additional_data` | object | | Custom attributes for your business. Fin uses these to show each customer only relevant products. All keys must be consistent across all products in your catalog — the attribute schema is read from the first product in the file. |
+        | `requires_selling_plan` | boolean | | Set to `true` for products that can only be bought on a subscription plan. |
         | `variants` | object[] | | Individual purchasable variants. Fin recommends specific variants (not just products), so populating variants with accurate stock, price, and option data leads to more precise recommendations. See the variant table below. |
 
         ### Variant object structure
@@ -27482,6 +27499,23 @@ paths:
         | `image_url` | string | | Image specific to this variant. Takes precedence over the product's `featured_image_url`. Falls back to `featured_image_url`, then `image_urls`. If no valid image can be resolved, this variant's recommendation card will not be shown. |
         | `selected_options` | object[] | | The specific option values that define this variant (e.g. `[{"name": "Size", "value": "Small"}, {"name": "Color", "value": "Blue"}]`). Fin uses these to match shopper requests like "do you have this in medium?" to the correct variant. |
         | `url` | string | | Direct link to this variant's page. Takes precedence over the product URL in recommendation cards. If omitted, constructed automatically as `{product_url}?variant={id}`. |
+        | `subscription_plans` | object[] | | Subscription plans a shopper can choose for this variant, up to 20 per variant. See the subscription plan table below. |
+
+        ### Subscription plan object structure
+
+        Each object in a variant's `subscription_plans` array may contain:
+
+        | Field | Type | Required | Description |
+        |---|---|---|---|
+        | `id` | string | ✓ | Unique identifier for this plan within your store. |
+        | `name` | string | ✓ | Plan name shown to shoppers (e.g. `"Deliver every month"`). |
+        | `price` | number | ✓ | Price per delivery. Uses the `currency` of the product. |
+        | `delivery_frequency` | object | ✓ | How often the shopper receives the product, as `{"unit": "month", "count": 1}`. `unit` is one of `day`, `week`, `month` or `year`. `count` is a whole number of 1 or more. |
+        | `billing_frequency` | object | | How often the shopper is billed, in the same shape as `delivery_frequency`. Defaults to the delivery frequency. |
+        | `min_cycles` | integer | | Minimum number of cycles for the plan. Must be 1 or more. |
+        | `description` | string | | Short description of the plan. Longer text is cut to 500 characters. |
+
+        A plan that is missing a required field, or has an invalid value, is dropped without an error and the rest of the catalog still syncs. Only the first 20 plans of a variant are kept. Subscription plans are only read on API versions that include them, so send the `Intercom-Version` header shown above. On other versions they are ignored.
 
         ### Example catalog file
 
@@ -35930,6 +35964,239 @@ paths:
                       message: Access Token Invalid
               schema:
                 "$ref": "#/components/schemas/error"
+  "/tickets/{ticket_id}/jira_links":
+    post:
+      summary: Link a Jira issue to a ticket
+      parameters:
+      - name: Intercom-Version
+        in: header
+        schema:
+          "$ref": "#/components/schemas/intercom_version"
+      - name: ticket_id
+        in: path
+        description: The unique identifier for the ticket.
+        example: '64619700005694'
+        required: true
+        schema:
+          type: string
+      tags:
+      - Tickets
+      operationId: linkJiraIssueToTicket
+      description: Links a Jira issue to an Intercom ticket. The Jira integration must
+        be configured for the workspace. Each ticket can only be linked to one Jira issue
+        at a time.
+      responses:
+        '200':
+          description: successful
+          content:
+            application/json:
+              examples:
+                successful:
+                  value:
+                    type: jira_link
+                    jira_issue_id: '10001'
+                    jira_issue_key: PROJ-XXX
+                    jira_issue_url: https://your-site.example.com/browse/PROJ-XXX
+                    jira_issue_summary: Fix login page bug
+                    jira_issue_type: Task
+                    jira_issue_status: To Do
+                    ticket_id: '123'
+              schema:
+                "$ref": "#/components/schemas/jira_link"
+        '400':
+          description: Missing Jira issue identifier
+          content:
+            application/json:
+              examples:
+                Missing parameter:
+                  value:
+                    type: error.list
+                    request_id: 9f2e4a71-3b6c-4d08-a5e2-6c1d7f0b9e43
+                    errors:
+                    - code: parameter_not_found
+                      message: jira_issue_key or jira_issue_id is a required parameter
+              schema:
+                "$ref": "#/components/schemas/error"
+        '404':
+          description: Ticket or Jira issue not found
+          content:
+            application/json:
+              examples:
+                Ticket not found:
+                  value:
+                    type: error.list
+                    request_id: b44cff1d-c6f8-4d60-ab6f-33522cd739d8
+                    errors:
+                    - code: ticket_not_found
+                      message: Ticket not found
+                Jira issue not found:
+                  value:
+                    type: error.list
+                    request_id: a3658b9a-3562-48a7-8afe-362284632d67
+                    errors:
+                    - code: jira_issue_not_found
+                      message: Jira issue not found
+              schema:
+                "$ref": "#/components/schemas/error"
+        '409':
+          description: Jira link already exists
+          content:
+            application/json:
+              examples:
+                Ticket already linked:
+                  value:
+                    type: error.list
+                    request_id: 734019dc-1d61-4fad-a86e-e3fb06244c4d
+                    errors:
+                    - code: jira_link_already_exists
+                      message: A Jira issue is already linked to this ticket
+                Jira issue linked to another ticket:
+                  value:
+                    type: error.list
+                    request_id: 5d1c8e0a-7b2f-4c39-9e61-0f4a2b8d6c17
+                    errors:
+                    - code: jira_link_already_exists
+                      message: This Jira issue is already linked to another ticket
+              schema:
+                "$ref": "#/components/schemas/error"
+        '422':
+          description: Jira integration not configured
+          content:
+            application/json:
+              examples:
+                Integration not configured:
+                  value:
+                    type: error.list
+                    request_id: 2e87c98e-4ffc-407e-b7bc-065d4d456ea7
+                    errors:
+                    - code: jira_integration_not_configured
+                      message: Jira integration is not configured for this workspace
+              schema:
+                "$ref": "#/components/schemas/error"
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              examples:
+                Unauthorized:
+                  value:
+                    type: error.list
+                    request_id: 2bed74fe-1b04-4c07-8813-02c700e8dcad
+                    errors:
+                    - code: unauthorized
+                      message: Access Token Invalid
+              schema:
+                "$ref": "#/components/schemas/error"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                jira_issue_key:
+                  type: string
+                  description: The key of the Jira issue to link (e.g. PROJ-XXX). Required
+                    if jira_issue_id is not provided.
+                  example: PROJ-XXX
+                jira_issue_id:
+                  type: string
+                  description: The numeric ID of the Jira issue to link. Required if
+                    jira_issue_key is not provided.
+                  example: '10001'
+            examples:
+              successful:
+                summary: successful
+                value:
+                  jira_issue_key: PROJ-XXX
+  "/tickets/{ticket_id}/jira_links/{jira_issue_key}":
+    delete:
+      summary: Unlink a Jira issue from a ticket
+      parameters:
+      - name: Intercom-Version
+        in: header
+        schema:
+          "$ref": "#/components/schemas/intercom_version"
+      - name: ticket_id
+        in: path
+        description: The unique identifier for the ticket.
+        example: '64619700005694'
+        required: true
+        schema:
+          type: string
+      - name: jira_issue_key
+        in: path
+        description: The key of the Jira issue to unlink (e.g. PROJ-XXX).
+        example: PROJ-XXX
+        required: true
+        schema:
+          type: string
+      tags:
+      - Tickets
+      operationId: unlinkJiraIssueFromTicket
+      description: Removes the link between a Jira issue and an Intercom ticket.
+      responses:
+        '200':
+          description: successful
+          content:
+            application/json:
+              examples:
+                successful:
+                  value:
+                    type: jira_link
+                    jira_issue_key: PROJ-XXX
+                    ticket_id: '123'
+                    deleted: true
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                    example: jira_link
+                  jira_issue_key:
+                    type: string
+                    example: PROJ-XXX
+                  ticket_id:
+                    type: string
+                    example: '123'
+                  deleted:
+                    type: boolean
+                    example: true
+        '404':
+          description: Ticket or Jira link not found
+          content:
+            application/json:
+              examples:
+                Ticket not found:
+                  value:
+                    type: error.list
+                    request_id: b44cff1d-c6f8-4d60-ab6f-33522cd739d8
+                    errors:
+                    - code: ticket_not_found
+                      message: Ticket not found
+                Jira link not found:
+                  value:
+                    type: error.list
+                    request_id: a3658b9a-3562-48a7-8afe-362284632d67
+                    errors:
+                    - code: jira_issue_not_found
+                      message: No Jira link found for this ticket matching the provided
+                        issue
+              schema:
+                "$ref": "#/components/schemas/error"
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              examples:
+                Unauthorized:
+                  value:
+                    type: error.list
+                    request_id: 2e87c98e-4ffc-407e-b7bc-065d4d456ea7
+                    errors:
+                    - code: unauthorized
+                      message: Access Token Invalid
+              schema:
+                "$ref": "#/components/schemas/error"
   "/tickets":
     post:
       summary: Create a ticket
@@ -41194,6 +41461,7 @@ components:
           - data_connector_log_retention_setting_update
           - email_settings_change
           - strip_inbound_email_links_change
+          - granted_companies_change
           - help_center_settings_change
           - inbound_conversations_change
           - inbox_access_change
@@ -43936,6 +44204,13 @@ components:
           description: The domain the credential is scoped to, if one was set.
           example: api.fulfilment.example.com
           nullable: true
+        allowed_domains:
+          type: array
+          description: The hosts a data connector may send the credential to. It sends the credential only to a listed host, over HTTPS, and a request to any other host isn't sent. An empty list means any host. A teammate can change this list in the Intercom settings.
+          items:
+            type: string
+          example:
+          - api.fulfilment.example.com
         created_at:
           type: integer
           description: The time the credential was created as a Unix timestamp.
@@ -43983,6 +44258,13 @@ components:
           example: Used by the order status connector
         oauth_configuration:
           "$ref": "#/components/schemas/oauth_configuration"
+        allowed_domains:
+          type: array
+          description: The hosts a data connector may send the credential to. Each entry is a host such as `api.example.com`, or a wildcard such as `*.example.com`, which covers every subdomain of `example.com` but not `example.com` itself. Up to 20 entries. Leave it out, or send an empty list, to allow any host. You can only set it when you create the credential.
+          items:
+            type: string
+          example:
+          - api.fulfilment.example.com
       required:
       - name
     oauth_configuration:
@@ -44030,7 +44312,7 @@ components:
       x-tags:
       - Auth Tokens
       description: |
-        The fields accepted when updating a stored third-party credential. Every field is optional, and one you omit keeps its current value. The credential value cannot be changed here.
+        The fields accepted when updating a stored third-party credential. Every field is optional, and one you omit keeps its current value. The credential value and `allowed_domains` cannot be changed here.
       properties:
         name:
           type: string
@@ -49877,6 +50159,10 @@ components:
           format: date-time
           description: The time the conversation was created as a UTC Unix timestamp. If not provided, the current time will be used. This field is only recommneded for migrating past conversations from another source into Intercom.
           example: 1671028894
+        message_type:
+          type: string
+          description: The type of message to create. Set to `email` to create the conversation on the email channel; `subject` is then required. When omitted, the conversation is created as an in-app message.
+          example: email
         brand_id:
           type: string
           description: The unique identifier of the brand to associate with this conversation.
@@ -53893,6 +54179,78 @@ components:
           description: Stock-keeping unit for this specific variant. Fin uses this to resolve shopper requests like "do you have this in size M?" to the exact variant, and can quote it back when a shopper asks for it directly.
           example: 'TSHIRT-BLU-L'
           nullable: true
+        subscription_plans:
+          type: array
+          maxItems: 20
+          description: Subscription plans a shopper can choose for this variant. Plans that are invalid are dropped without an error, and only the first 20 are kept. Prices use the `currency` of the product. Only read on API versions that include subscription plans.
+          items:
+            type: object
+            required:
+            - id
+            - name
+            - price
+            - delivery_frequency
+            properties:
+              id:
+                type: string
+                description: Unique identifier for this plan within your store.
+                example: 'plan-monthly'
+              name:
+                type: string
+                description: Plan name shown to shoppers.
+                example: 'Deliver every month'
+              price:
+                type: number
+                description: Price per delivery, in the currency of the product.
+                example: 24.99
+              delivery_frequency:
+                type: object
+                description: How often the shopper receives the product.
+                required:
+                - unit
+                - count
+                properties:
+                  unit:
+                    type: string
+                    enum:
+                    - day
+                    - week
+                    - month
+                    - year
+                    example: month
+                  count:
+                    type: integer
+                    minimum: 1
+                    example: 1
+              billing_frequency:
+                type: object
+                description: How often the shopper is billed. Defaults to the delivery frequency.
+                required:
+                - unit
+                - count
+                properties:
+                  unit:
+                    type: string
+                    enum:
+                    - day
+                    - week
+                    - month
+                    - year
+                    example: month
+                  count:
+                    type: integer
+                    minimum: 1
+                    example: 1
+              min_cycles:
+                type: integer
+                minimum: 1
+                description: Minimum number of cycles for the plan.
+                example: 3
+              description:
+                type: string
+                maxLength: 500
+                description: Short description of the plan. Longer text is cut to 500 characters.
+                example: 'Free shipping on every delivery.'
     ecommerce_catalog_product:
       title: Ecommerce Catalog Product
       type: object
@@ -54028,6 +54386,10 @@ components:
           description: Individual purchasable variants of the product. Fin recommends specific variants (not just products), so populating variants with accurate stock, price, and option data leads to more precise recommendations. See `ecommerce_catalog_variant` for the variant object schema.
           items:
             "$ref": "#/components/schemas/ecommerce_catalog_variant"
+        requires_selling_plan:
+          type: boolean
+          description: Set to `true` for products that can only be bought on a subscription plan. Only read on API versions that include subscription plans.
+          example: false
         additional_data:
           type: object
           description: Custom attributes for your business. Fin uses these to show each customer only the products relevant to them (e.g. regional availability or warehouse codes). All keys must be consistent across all products in your catalog — the attribute schema is read from the first product in the file.
@@ -58326,7 +58688,7 @@ components:
         url:
           type: string
           format: uri
-          description: The name of the Social media profile
+          description: The URL of the Social media profile
           example: http://twitter.com/th1sland
     starting_after_paging:
       title: 'Pagination: Starting After'
@@ -58410,6 +58772,46 @@ components:
             .
           items:
             "$ref": "#/components/schemas/subscription_type"
+    jira_link:
+      title: Jira Link
+      type: object
+      x-tags:
+      - Tickets
+      description: A Jira link represents a connection between an Intercom ticket and
+        a Jira issue.
+      properties:
+        type:
+          type: string
+          description: value is "jira_link"
+          example: jira_link
+        jira_issue_id:
+          type: string
+          description: The numeric ID of the linked Jira issue.
+          example: '10001'
+        jira_issue_key:
+          type: string
+          description: The key of the linked Jira issue (e.g. PROJ-XXX).
+          example: PROJ-XXX
+        jira_issue_url:
+          type: string
+          description: The URL to the Jira issue in your Jira instance.
+          example: https://your-site.example.com/browse/PROJ-XXX
+        jira_issue_summary:
+          type: string
+          description: The summary/title of the Jira issue.
+          example: Fix login page bug
+        jira_issue_type:
+          type: string
+          description: The issue type name in Jira (e.g. Task, Bug, Story).
+          example: Task
+        jira_issue_status:
+          type: string
+          description: The current status of the Jira issue.
+          example: To Do
+        ticket_id:
+          type: string
+          description: The ID of the Intercom ticket linked to this Jira issue.
+          example: '123'
     tag:
       title: Tag
       type: object
@@ -60738,7 +61140,7 @@ components:
               type: string
               format: uri
               nullable: true
-              description: This object represents the avatar associated with the visitor.
+              description: The URL of the visitor's avatar image.
               example: https://example.com/avatar.png
         app_id:
           type: string
