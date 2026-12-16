@@ -48646,6 +48646,83 @@ components:
           type: boolean
           description: Whether or not the conversation part has been redacted.
           example: false
+        redaction:
+          type: object
+          description: What caused the redaction. Present only in the `conversation_part.redacted`
+            webhook, and absent for redactions made before this field was added.
+          properties:
+            type:
+              type: string
+              enum:
+              - deleted
+              - content_masked
+              description: Whether the part was deleted or had text masked by content
+                redaction rules.
+              example: deleted
+            source:
+              type: string
+              enum:
+              - inbox
+              - mobile_app
+              - api
+              - channel_sync
+              - phone_transcript_deletion
+              - intercom_admin_tool
+              - content_redaction_rule
+              - phone_transcript_card_masking
+              description: Where the redaction came from. `channel_sync` means the message
+                was deleted on a connected channel.
+              example: inbox
+            channel:
+              type: string
+              nullable: true
+              description: The connected channel the message was deleted on, such as `slack`.
+                Null unless `source` is `channel_sync`.
+              example:
+            deleted_by:
+              type: object
+              nullable: true
+              description: The teammate who deleted the part. Null for masked parts.
+              properties:
+                type:
+                  type: string
+                  description: Always `admin`.
+                  example: admin
+                id:
+                  type: string
+                  description: The unique identifier for the teammate.
+                  example: '991267715'
+            trigger:
+              type: string
+              nullable: true
+              enum:
+              - part_created
+              - call_summary
+              - on_demand
+              description: What triggered the masking. Null for deleted parts.
+              example:
+            rules:
+              type: array
+              nullable: true
+              description: The content redaction rules that matched. Null for deleted parts.
+              items:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    description: The unique identifier for the rule.
+                    example: system_pan
+                  name:
+                    type: string
+                    description: The name of the rule.
+                    example: Credit Card (PAN)
+                  type:
+                    type: string
+                    enum:
+                    - system
+                    - custom
+                    description: Whether the rule is built in or one your workspace created.
+                    example: system
         receipts:
           type: object
           nullable: true
