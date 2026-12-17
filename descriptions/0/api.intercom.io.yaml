@@ -1845,6 +1845,8 @@ paths:
 
         The token is stored with the source and is never returned.
 
+        You can send `audience_ids` to put the source's imported pages in those audiences. Leave it out, or send an empty list, to put them in no audience.
+
         OAuth tokens must have the `read_write_ai_content` scope.
       responses:
         '201':
@@ -1897,6 +1899,8 @@ paths:
                       body_format: html
                     variables:
                       space_id: help-center
+                    audience_ids:
+                    - 12
                     created_at: 1734537259
                     latest_sync:
                       id: '1287'
@@ -1948,6 +1952,8 @@ paths:
             Each error's `field` names the request field that failed, such as `template.base_url`, `variables.space_id` or `auth_token`. A missing value has the code `parameter_not_found`, and any other failure has the code `parameter_invalid`.
 
             When a template check fails, the message names the check: `<field> fails the <check> check`. The checks are listed in the API Template schema. A tree response over 25 MB fails on `template.tree` with the message `<name>'s tree response is too large: over the 25 MB cap`, where `<name>` is the template's name.
+
+            If `audience_ids` isn't a list of this workspace's audience IDs, the request fails on `audience_ids` before the template and token checks, with the code `parameter_invalid`.
 
             If the vendor answers the token check with `401` or `403`, the error is on `auth_token` with the message `<name> rejected the token`. If it answers with anything other than success, `401` or `403`, such as a `404` on `tree.path`, a redirect, a `429`, a `5xx` or a timeout, the error is on `auth_token` with the message `<name> could not be reached to check the token`. The check isn't retried.
           content:
@@ -2027,6 +2033,14 @@ paths:
                       field: template.tree
                       message: "Example Docs's tree response is too large: over the
                         25 MB cap"
+                Unknown audience:
+                  value:
+                    type: error.list
+                    request_id: 4c2e9a17-83d5-4f60-b1a8-6e7d0c3f5b29
+                    errors:
+                    - code: parameter_invalid
+                      field: audience_ids
+                      message: audience_ids must be a list of this workspace's audience ids
                 Several errors:
                   value:
                     type: error.list
@@ -2165,6 +2179,8 @@ paths:
                       body_format: html
                     variables:
                       space_id: help-center
+                    audience_ids:
+                    - 12
                     created_at: 1734537259
                     latest_sync:
                       id: '1287'
@@ -2226,9 +2242,11 @@ paths:
       - AI Content
       operationId: updateApiTemplateSource
       description: |
-        You can update an API template source's `auth_token`, its `template`, or both. A `template` you send replaces the whole stored template. Updating a source doesn't start a sync: use [Sync an API template source](/docs/references/preview/rest-api/api.intercom.io/ai-content/syncapitemplatesource) to start one. The `auth_token` is never returned.
+        You can update an API template source's `auth_token`, its `template`, its `audience_ids`, or any of them. A `template` you send replaces the whole stored template. Updating a source doesn't start a sync: use [Sync an API template source](/docs/references/preview/rest-api/api.intercom.io/ai-content/syncapitemplatesource) to start one. The `auth_token` is never returned.
 
         Intercom checks the request and the token as [Create an API template source](/docs/references/preview/rest-api/api.intercom.io/ai-content/createapitemplatesource) does, with the same errors. If you leave out `auth_token`, Intercom keeps the stored token while the template's `base_url` is unchanged. If `base_url` changes, send `auth_token` again. A source set up in Intercom with a saved authentication token also needs `auth_token`. A successful update clears an earlier rejection of the token, so the source syncs again.
+
+        `audience_ids` replaces the source's audiences, on the pages it has already imported as well as later ones. Send an empty list to take its pages out of every audience, or leave it out to keep them. An update that sends only `audience_ids` doesn't check the token or contact the vendor, so it doesn't need `auth_token`, even for a source with a saved authentication token.
 
         OAuth tokens must have the `read_write_ai_content` scope. A token that acts for a teammate also needs the teammate's `manage_knowledge_base_content` permission.
       responses:
@@ -2278,6 +2296,8 @@ paths:
                         - item
                         - updatedAt
                       body_format: html
+                    audience_ids:
+                    - 12
                     created_at: 1792713600
                     latest_sync:
                       id: '90817'
@@ -2346,7 +2366,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/error"
         '409':
-          description: A sync is running
+          description: A sync is running. The source and its audiences can't change until it finishes.
           content:
             application/json:
               examples:
@@ -2396,6 +2416,14 @@ paths:
                     - code: parameter_invalid
                       field: template.variables
                       message: "variables is no longer supported: write each value into the template itself"
+                Unknown audience:
+                  value:
+                    type: error.list
+                    request_id: 9e1b7c40-2d6a-4f85-a3c9-5b0e8d2f6a17
+                    errors:
+                    - code: parameter_invalid
+                      field: audience_ids
+                      message: audience_ids must be a list of this workspace's audience ids
               schema:
                 "$ref": "#/components/schemas/error"
       requestBody:
@@ -2409,6 +2437,12 @@ paths:
                 summary: Replace the token
                 value:
                   auth_token: new-vendor-api-token
+              change_audiences:
+                summary: Change the audiences only
+                value:
+                  audience_ids:
+                  - 12
+                  - 15
               edit_template:
                 summary: Edit the template, keeping the token
                 value:
@@ -2526,6 +2560,8 @@ paths:
                       body_format: html
                     variables:
                       space_id: help-center
+                    audience_ids:
+                    - 12
                     created_at: 1734537259
                     latest_sync:
                       id: '1311'
@@ -42534,6 +42570,15 @@ components:
             type: string
           example:
             space_id: help-center
+        audience_ids:
+          type: array
+          readOnly: true
+          description: The IDs of the audiences the source's imported pages are in, sorted.
+            An empty list means they're in no audience.
+          items:
+            type: integer
+          example:
+          - 12
         created_at:
           type: integer
           format: date-time
@@ -49388,6 +49433,15 @@ components:
             vendor before creating the source. It's stored with the source and is
             never returned.
           example: vendor-api-token
+        audience_ids:
+          type: array
+          description: The IDs of the audiences to put the source's imported pages in. Each
+            must be an audience in this workspace. Leave it out, or send an empty
+            list, to put them in no audience.
+          items:
+            type: integer
+          example:
+          - 12
       required:
       - template
       - auth_token
@@ -59828,6 +59882,16 @@ components:
             ASCII characters. Required when `template.base_url` changes. It's
             never returned.
           example: new-vendor-api-token
+        audience_ids:
+          type: array
+          description: The IDs of the audiences to put the source's imported pages in,
+            replacing its current audiences on pages already imported and later
+            ones. Each must be an audience in this workspace. Send an empty list
+            to remove every audience, or leave it out to keep them.
+          items:
+            type: integer
+          example:
+          - 12
     update_article_request:
       description: You can Update an Article
       type: object
