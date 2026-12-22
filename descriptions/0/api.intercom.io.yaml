@@ -42653,15 +42653,17 @@ components:
               description: >-
                 The page's content, in the format set by `body_format`. Send one
                 path, or a list of up to 25 sections to join several fields into
-                one page. Sections are imported in the order you list them, and
-                `body_format` applies to all of them. A section whose value is
+                one page. The paths in one list must all start with `node` or all
+                start with `item`. Sections are imported in the order you list
+                them, and `body_format` applies to all of them. A section whose value is
                 empty, or is a JSON object or list, is left out along with its
                 heading. If the body starts with a heading that repeats the title,
                 the heading is dropped, as the article shows its title. A page with
                 no content in its body isn't imported.
                 Checks: `invalid`, `missing_item`, `invalid_heading` when a
-                section's `heading` isn't a string, and `too_many` for more than
-                25 sections. Each is reported on `mapping.body`.
+                section's `heading` isn't a string, `mixed_responses` when some
+                sections start with `node` and others with `item`, and `too_many`
+                for more than 25 sections. Each is reported on `mapping.body`.
               oneOf:
               - title: One path
                 type: array
