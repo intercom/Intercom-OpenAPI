@@ -39850,8 +39850,8 @@ components:
             with `node`, to read from the tree node, or `item`, to read from the
             item response, followed by at least one key or array index. For
             example, `["item", "body"]` reads `body` from the item response.
-            `body` can also be `["item"]`, to use the whole item response. A
-            value can only start with `item` if the template has an `item`.
+            `body` can also be `["item"]`, to use the whole item response, or a
+            list of sections, each with its own path. A value can only start with `item` if the template has an `item`.
             Checks: `invalid`, `missing_keys` when `id`, `title` or `body` is
             missing, and `invalid` or `missing_item` on a single field, such as
             `mapping.body`.
@@ -39887,19 +39887,97 @@ components:
               - node
               - title
             body:
-              type: array
               description: >-
-                The page's content, in the format set by `body_format`. Use
-                `["item"]` when the item response is the content itself, such as
-                a response of raw HTML or Markdown rather than JSON. A page whose
-                whole item response is a JSON object or list isn't imported.
-              items:
-                oneOf:
-                - type: string
-                - type: integer
+                The page's content, in the format set by `body_format`. Send one
+                path, or a list of up to 25 sections to join several fields into
+                one page. Sections are imported in the order you list them, and
+                `body_format` applies to all of them. Their paths must all start
+                with `node` or all with `item`. A section whose value is
+                empty, or is a JSON object or list, is left out along with its
+                heading. A page with no content in its body isn't imported.
+                Checks: `invalid`, `missing_item`, `invalid_heading` when a
+                section's `heading` isn't a string, `mixed_responses` when some
+                sections start with `node` and others with `item`, and `too_many`
+                for more than 25 sections. Each is reported on `mapping.body`.
+              oneOf:
+              - title: One path
+                type: array
+                description: >-
+                  The path to the content. Use `["item"]` when the item response
+                  is the content itself, such as a response of raw HTML or
+                  Markdown rather than JSON. A page whose whole item response is
+                  a JSON object or list isn't imported.
+                items:
+                  oneOf:
+                  - type: string
+                  - type: integer
+                example:
+                - item
+                - body
+              - title: List of sections
+                type: array
+                description: |-
+                  The sections that make up the content, in order. For example, to join three fields of one entry:
+
+                  ```json
+                  [
+                    { "path": ["item", "fields", "introduction"] },
+                    { "path": ["item", "fields", "steps"], "heading": "Steps" },
+                    { "path": ["item", "fields", "troubleshooting"], "heading": "Troubleshooting" }
+                  ]
+                  ```
+                minItems: 1
+                maxItems: 25
+                items:
+                  type: object
+                  required:
+                  - path
+                  properties:
+                    path:
+                      type: array
+                      description: >-
+                        The path to the section's content, in the same form as a
+                        single `body` path.
+                      items:
+                        oneOf:
+                        - type: string
+                        - type: integer
+                      example:
+                      - item
+                      - fields
+                      - summary
+                    heading:
+                      type: string
+                      nullable: true
+                      description: >-
+                        Optional. Plain text shown above the section as an
+                        `<h2>`. Without it, the section has no added heading.
+                      example: Summary
+                example:
+                - path:
+                  - item
+                  - fields
+                  - summary
+                - heading: Steps
+                  path:
+                  - item
+                  - fields
+                  - steps
               example:
-              - item
-              - body
+              - path:
+                - item
+                - fields
+                - introduction
+              - heading: Steps
+                path:
+                - item
+                - fields
+                - steps
+              - heading: Troubleshooting
+                path:
+                - item
+                - fields
+                - troubleshooting
             updated_at:
               type: array
               description: >-
